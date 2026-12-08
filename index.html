@@ -942,7 +942,7 @@ pre{background:var(--ink);color:var(--onink);padding:16px;border-radius:6px;over
   @keyframes rise{from{transform:translateY(6px)}to{transform:none}}
 }
 .logo{display:inline-flex!important;align-items:center;gap:12px;font-family:var(--f-stencil);line-height:1;white-space:nowrap;text-decoration:none;font-size:44px!important;color:#CDBE8E}.logo .patch{width:66px;height:66px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}.logo .stack{display:inline-flex;flex-direction:column;align-items:center;gap:4px}.logo .m{font-size:1em;color:#CDBE8E;letter-spacing:.09em;line-height:.9;filter:drop-shadow(0 1px 0 #000)}.logo .tab{display:inline-flex;align-items:baseline;font-size:.5em;letter-spacing:.34em;color:#CDBE8E;background:#556B2F;border:2px solid #CDBE8E;border-radius:8px 8px 14px 14px/6px 6px 12px 12px;padding:.26em .5em .22em .84em;margin-bottom:6px}.logo .tagoo{width:1.4em;height:1.25em;position:relative;top:.62em;margin:-.55em .3em 0 -.04em;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}@media (max-width:1240px) and (min-width:701px){.logo{font-size:38px!important}.logo .patch{width:58px;height:58px}}@media (max-width:700px){.logo{font-size:28px!important;gap:9px}.logo .patch{width:48px;height:48px}.logo .tab{border-width:1.5px}}@media (max-width:360px){.logo{font-size:24px!important}.logo .patch{width:42px;height:42px}}
-body.gated nav.tabs,body.gated .fbfab,body.gated #vsoBtn,body.gated .askfab,body.gated #askPanel{display:none!important}body.unmustered nav.tabs a[data-v=results],body.unmustered nav.tabs a[data-v=board]{display:none!important}
+body.gated nav.tabs,body.gated .fbfab,body.gated #vsoBtn,body.gated .askfab,body.gated #askPanel{display:none!important}body.unmustered nav.tabs a[data-v=results],body.unmustered nav.tabs a[data-v=board]{display:none!important}.sobtn{background:transparent!important;border:1.5px solid var(--onbar,#fff)!important;color:var(--onbar,#fff)!important;cursor:pointer}.sobtn[hidden]{display:none!important}
 </style>
 
 <meta name="robots" content="noindex,nofollow,noarchive">
@@ -3411,7 +3411,8 @@ const PWR=[['len','At least 12 characters',p=>p.length>=12],['up','An uppercase 
 const PWSTY='width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:4px;padding:10px 12px';
 const pwIn=(id,ac)=>`<input type="password" id="${id}" autocomplete="${ac}" style="${PWSTY}">`;
 const codeIn=(id)=>`<input type="text" id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits">`;
-function refreshAcct(){if(window.pilotPaint)try{pilotPaint()}catch(e){}const a=$('#acctBtn'),v=$('#vsoBtn');if(!a)return;const on=!!SESSION&&!AUTH.mode;a.textContent=on?(isVSO()?`VSO · ${SESSION.org||SESSION.first||'Portal'}`:`Hi, ${SESSION.first||'Veteran'}`):'Sign in';a.classList.toggle('vso',isVSO());if(v)v.hidden=on||!VSO_OPEN;setSync()}
+function refreshAcct(){if(window.pilotPaint)try{pilotPaint()}catch(e){}const a=$('#acctBtn'),v=$('#vsoBtn');if(!a)return;const on=!!SESSION&&!AUTH.mode;a.textContent=on?(isVSO()?`VSO · ${SESSION.org||SESSION.first||'Portal'}`:(SESSION.first?`Hi, ${SESSION.first}`:'My account')):'Sign in';
+  let so=$('#soBtn');if(!so){so=document.createElement('button');so.type='button';so.id='soBtn';so.className='acctbtn sobtn';so.textContent='Sign out';a.insertAdjacentElement('afterend',so);so.onclick=signOutNow}so.hidden=!on;a.classList.toggle('vso',isVSO());if(v)v.hidden=on||!VSO_OPEN;setSync()}
 $('#vsoBtn').addEventListener('click',()=>{acctTab='vso';if(location.hash==='#account')renderAccount()});
 $('#acctBtn').addEventListener('click',()=>{if(!SESSION&&acctTab==='vso'){acctTab='signin';if(location.hash==='#account')renderAccount()}});
 const authMsg=e=>{const m=(e&&e.message)||'';
@@ -3424,6 +3425,7 @@ const authMsg=e=>{const m=(e&&e.message)||'';
   if(/aal|assurance|insufficient/i.test(m))return 'Two-factor is on for this account, so enter the 6-digit code from your authenticator app to save the new password.';
   return m||'Something went wrong. Try again.'};
 function bindShowPw(root){$$('[data-showpw]',root).forEach(cb=>cb.onchange=()=>cb.dataset.showpw.split(',').forEach(id=>{const i=$('#'+id);if(i)i.type=cb.checked?'text':'password'}))}
+async function signOutNow(){try{await SBC.auth.signOut()}catch(x){}const em=SESSION&&SESSION.email;endCloud();acctTab='signin';AUTH.enroll=null;AUTH.mode=null;AUTH.mfa=false;AUTH.lastEmail=em||AUTH.lastEmail;AUTH.notice='You\'re signed out. Your answers stay on this device.';if(location.hash!=='#account')location.hash='account';else route();toast('Signed out')}
 async function verifyTotp(code){const {data,error}=await SBC.auth.mfa.listFactors();if(error)throw error;const f=(data.totp||[]).find(x=>x.status==='verified');if(!f)throw new Error('No authenticator app is set up on this account.');
   const r=await SBC.auth.mfa.challengeAndVerify({factorId:f.id,code});if(r.error)throw r.error}
 function renderAccount(){
@@ -3481,8 +3483,7 @@ function renderAccount(){
       try{const r=await SBC.auth.mfa.challengeAndVerify({factorId:AUTH.enroll.id,code:c});if(r.error)throw r.error;AUTH.enroll=null;SESSION.twofa='app';saveSession();toast('Two-factor is on');renderAccount()}catch(e){$('#tfErr').textContent=authMsg(e);vf.disabled=false}};
     const off=$('#tfOff');if(off)off.onclick=async()=>{if(!off.dataset.armed){off.dataset.armed='1';off.textContent='Confirm: turn off two-factor';return}
       try{const {data}=await SBC.auth.mfa.listFactors();for(const f of (data.totp||[])){const r=await SBC.auth.mfa.unenroll({factorId:f.id});if(r.error)throw r.error}SESSION.twofa='none';saveSession();toast('Two-factor is off');renderAccount()}catch(e){AUTH.err=authMsg(e);renderAccount()}};
-    $('#signOut').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Confirm sign out';return}
-      try{await SBC.auth.signOut()}catch(x){}endCloud();acctTab='signin';AUTH.enroll=null;toast('Signed out. Your answers stay on this device.');location.hash='account';route()};
+    $('#signOut').onclick=signOutNow;
     return}
   /* signed out */
   const tabs=`<div class="tabsw" role="group" aria-label="Account">${[['signin','Sign in'],['reset','Forgot password']].concat(VSO_OPEN?[['vso','VSO portal']]:[]).map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${acctTab===k}">${l}</button>`).join('')}</div>`;
