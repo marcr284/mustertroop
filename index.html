@@ -3423,6 +3423,7 @@ const authMsg=e=>{const m=(e&&e.message)||'';
   if(/invalid.*code|totp|expired/i.test(m))return 'That code didn\'t work. Use the current 6-digit code from your authenticator app.';
   if(/aal|assurance|insufficient/i.test(m))return 'Two-factor is on for this account, so enter the 6-digit code from your authenticator app to save the new password.';
   return m||'Something went wrong. Try again.'};
+function bindShowPw(root){$$('[data-showpw]',root).forEach(cb=>cb.onchange=()=>cb.dataset.showpw.split(',').forEach(id=>{const i=$('#'+id);if(i)i.type=cb.checked?'text':'password'}))}
 async function verifyTotp(code){const {data,error}=await SBC.auth.mfa.listFactors();if(error)throw error;const f=(data.totp||[]).find(x=>x.status==='verified');if(!f)throw new Error('No authenticator app is set up on this account.');
   const r=await SBC.auth.mfa.challengeAndVerify({factorId:f.id,code});if(r.error)throw r.error}
 function renderAccount(){
@@ -3435,7 +3436,7 @@ function renderAccount(){
   if(SESSION&&AUTH.mode){const inv=AUTH.mode==='invite';
     el.innerHTML=head(inv?'Set your password':'Choose a new password',(inv?'Welcome to the Muster Troop pilot. ':'')+'Choose a password for <b>'+esc(SESSION.email)+'</b>. After you save it, you\'ll sign in with it.')+errB+`<form id="fSetPw" class="fields" novalidate>
       <div class="field full"><label for="spPw">New password</label>${pwIn('spPw','new-password')}<ul class="pwrules">${PWR.map(([k,l])=>`<li data-sp="${k}">${l}</li>`).join('')}<li data-sp="match">Passwords match</li></ul></div>
-      <div class="field full"><label for="spPw2">Confirm password</label>${pwIn('spPw2','new-password')}</div>
+      <div class="field full"><label for="spPw2">Confirm password</label>${pwIn('spPw2','new-password')}<label class="consent" style="margin-top:6px"><input type="checkbox" data-showpw="spPw,spPw2"><span>Show passwords</span></label></div>
       ${AUTH.needCode?`<div class="field full"><label for="spCode">Authenticator code</label>${codeIn('spCode')}<span class="hint">Two-factor is on for this account, so Supabase asks for the code before it saves a new password.</span></div>`:''}
       <div class="field full"><span class="ferr" id="spErr" aria-live="polite"></span><div class="tools"><button class="btn" type="submit">Save password</button><button class="btn small ghost" type="button" id="spCancel">Cancel</button></div></div></form></div>`;
     const chk=()=>{const p=$('#spPw').value,p2=$('#spPw2').value;PWR.forEach(([k,,fn])=>$(`[data-sp="${k}"]`).classList.toggle('ok',fn(p)));$('[data-sp="match"]').classList.toggle('ok',!!p&&p===p2)};$('#spPw').oninput=$('#spPw2').oninput=chk;
@@ -3451,7 +3452,7 @@ function renderAccount(){
         if(r.error){if(/aal|assurance|insufficient/i.test(r.error.message+' '+(r.error.code||''))){AUTH.needCode=true;renderAccount();$('#spPw').value=$('#spPw2').value=p;chk();$('#spErr').textContent=authMsg(r.error);setTimeout(()=>{const c=$('#spCode');if(c)c.focus()},60);return}throw r.error}
         await toSignIn('Password saved. Sign in with your new password.')}
       catch(e){er.textContent=authMsg(e)}finally{if(btn.isConnected)btn.disabled=false}};
-    $$('#acct form input').forEach(i=>i.dataset.dec='1');decorate(el);return}
+    $$('#acct form input').forEach(i=>i.dataset.dec='1');decorate(el);bindShowPw(el);return}
   /* signed in */
   if(SESSION){const all=Object.values(CASES).sort((a,b)=>(b.meta.updated||0)-(a.meta.updated||0));const tf=SESSION.twofa==='app';const E=AUTH.enroll;
     const qrSrc=E?(String(E.qr||'').startsWith('data:')?E.qr:'data:image/svg+xml;utf8,'+encodeURIComponent(E.qr||'')):'';
@@ -3489,11 +3490,11 @@ function renderAccount(){
   const okB=AUTH.notice?`<div class="banner ok" role="status" style="margin:12px 0">${esc(AUTH.notice)}</div>`:'';
   if(AUTH.mfa)body=`<form id="fMfa" class="fields" novalidate><div class="field full"><span class="hint">Signing in as <b>${esc(AUTH.lastEmail||'')}</b></span></div><div class="field full"><label for="mfCode">Authenticator code</label>${codeIn('mfCode')}<span class="hint">Open your authenticator app and enter the 6-digit code for Muster Troop.</span></div><div class="field full"><span class="ferr" id="mfErr" aria-live="polite"></span><div class="tools"><button class="btn" type="submit">Verify</button><button class="btn small ghost" type="button" id="mfBack">Change email</button></div></div></form>`;
   else if(acctTab==='reset')body=`<form id="fReset" class="fields" novalidate><div class="field full"><label for="rsEmail">Email address on your account</label><input type="text" id="rsEmail" autocomplete="email" value="${esc(AUTH.lastEmail||'')}"><span class="hint">We'll email a reset link if this address is on the pilot list. The link works once.</span></div><div class="field full"><span class="ferr" id="rsMsg" aria-live="polite"></span><div class="tools"><button class="btn" type="submit">Email me a reset link</button></div></div></form>`;
-  else body=`<form id="fSignin" class="fields" novalidate><div class="field full"><label for="siEmail">Email (your username)</label><input type="email" id="siEmail" autocomplete="username" spellcheck="false" value="${esc(AUTH.lastEmail||'')}"></div><div class="field full"><label for="siPw">Password</label>${pwIn('siPw','current-password')}</div><div class="field full"><span class="ferr" id="siErr" aria-live="polite"></span><div class="tools"><button class="btn" type="submit">Sign in</button><button class="btn small gold" type="button" data-tab="reset">Forgot password?</button></div></div></form>`;
+  else body=`<form id="fSignin" class="fields" novalidate><div class="field full"><label for="siEmail">Email (your username)</label><input type="email" id="siEmail" autocomplete="username" spellcheck="false" value="${esc(AUTH.lastEmail||'')}"></div><div class="field full"><label for="siPw">Password</label>${pwIn('siPw','current-password')}<label class="consent" style="margin-top:6px"><input type="checkbox" data-showpw="siPw"><span>Show password</span></label></div><div class="field full"><span class="ferr" id="siErr" aria-live="polite"></span><div class="tools"><button class="btn" type="submit">Sign in</button><button class="btn small gold" type="button" data-tab="reset">Forgot password?</button></div></div></form>`;
   el.innerHTML=head(AUTH.mfa?'Two-factor check':{signin:'Sign in',reset:'Reset your password',vso:'VSO portal'}[acctTab]||'Sign in','Muster Troop is in a closed pilot. Accounts are by invitation only. If you were invited, open the link in your invitation email to set your password.')+errB+okB+(AUTH.mfa?'':`<div style="margin-top:14px">${tabs}</div>`)+body+`<p class="hint" style="color:var(--muted);font-size:12.5px;margin-top:12px">Your account keeps service history and progress. Health answers stay on the device where you enter them. Questions: ${esc(PILOT_CONTACT)}.</p></div>`;
   $$('[data-tab]',el).forEach(b=>b.onclick=()=>{acctTab=b.dataset.tab;AUTH.err='';AUTH.notice='';renderAccount()});
   ['siEmail','rsEmail'].forEach(id=>{const i=$('#'+id);if(i)i.addEventListener('input',()=>{AUTH.lastEmail=i.value.trim()})});
-  $$('#acct form input').forEach(i=>i.dataset.dec='1');decorate(el);
+  $$('#acct form input').forEach(i=>i.dataset.dec='1');decorate(el);bindShowPw(el);
   const fi=$('#fSignin');if(fi)fi.onsubmit=async ev=>{ev.preventDefault();const err=$('#siErr');err.textContent='';const em=$('#siEmail').value.trim(),pw=$('#siPw').value;AUTH.lastEmail=em;AUTH.notice='';if(!emailOk(em)||!pw){err.textContent='Enter the email on your account and your password.';return}
     const btn=fi.querySelector('button[type=submit]');btn.disabled=true;
     try{const r=await SBC.auth.signInWithPassword({email:em,password:pw});if(r.error)throw r.error;
